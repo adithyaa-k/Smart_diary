@@ -1,0 +1,53 @@
+name: smartdiary
+description: "A new Flutter project."
+publish_to: 'none' # Prevent accidental publishing to pub.dev
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # UI and Fonts
+  cupertino_icons: ^1.0.8
+  google_fonts: ^6.3.2
+
+  # Networking
+  dio: ^5.9.0
+
+  # Localization & Intl
+  intl: ^0.20.2
+  flutter_localizations:
+    sdk: flutter
+
+  # Charts & Calendar
+  fl_chart: ^1.1.1
+  table_calendar: ^3.2.0
+
+  # Notifications & Permissions
+  flutter_local_notifications: ^19.5.0
+  permission_handler: ^12.0.1
+
+  # Audio Recording & Timezone
+  record: ^6.1.2
+  timezone: ^0.10.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  # Enables auto-generation of localization files
+  generate: true
+  uses-material-design: true
+
+  # Add your image or font assets here if needed
+  # assets:
+  #   - assets/images/
+
+flutter_intl:
+  enabled: true
