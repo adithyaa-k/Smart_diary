@@ -1,7 +1,7 @@
-// lib/main.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:smartdiary/API/ipscreen.dart';
+import 'package:smartdiary/j.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
 
 void main() {
@@ -40,7 +40,7 @@ class _MyAppState extends State<MyApp> {
       ],
       supportedLocales: const [Locale('en'), Locale('ml')],
       theme: ThemeData(useMaterial3: true, fontFamily: 'OpenSans'),
-      home: IPConfigScreen(onLanguageChanged: _changeLanguage), // <-- FIXED
+      home: IPConfigScreen(onLanguageChanged: _changeLanguage),
     );
   }
 }

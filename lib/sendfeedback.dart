@@ -1,4 +1,3 @@
-// lib/newscreens.dart/feedbackpage.dart
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,12 +5,10 @@ import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/API/RegisterApi.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
 
-const Color kPaperBackground = Color(0xFFFAF7ED);
-const Color kLineColor = Color(0xFFE0DCCF);
-const Color kDarkBrownText = Color(0xFF4A3B30);
-const Color kAccentTeal = Color(0xFF4CAF50);
-const Color kWaxSealPrimary = Color(0xFF33691E);
-const Color kWaxSealSecondary = Color(0xFF689F38);
+// Consistent colors
+const Color kAccentPurple = Color(0xFF6C5CE7);
+const Color kPaperBg = Color(0xFFF5F5F7);
+const Color kTextDark = Color(0xFF2D2D2D);
 
 final Dio _dio = Dio();
 
@@ -64,6 +61,7 @@ class FeedbackPage extends StatefulWidget {
 class _FeedbackPageState extends State<FeedbackPage> {
   final TextEditingController _descriptionController = TextEditingController();
   int _rating = 0;
+  bool _isSubmitting = false;
 
   void _submitFeedback() async {
     final loc = AppLocalizations.of(context)!;
@@ -77,23 +75,34 @@ class _FeedbackPageState extends State<FeedbackPage> {
       return;
     }
 
+    setState(() => _isSubmitting = true);
     await submitFeedbackAPI(
       description: _descriptionController.text.trim(),
       rating: _rating,
       context: context,
     );
 
-    _descriptionController.clear();
-    setState(() => _rating = 0);
+    if (mounted) {
+      _descriptionController.clear();
+      setState(() {
+        _rating = 0;
+        _isSubmitting = false;
+      });
+    }
   }
 
   Widget _buildStar(int index) {
+    final bool isSelected = index < _rating;
     return GestureDetector(
       onTap: () => setState(() => _rating = index + 1),
-      child: Icon(
-        index < _rating ? Icons.star : Icons.star_border,
-        color: kWaxSealPrimary,
-        size: 40,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        child: Icon(
+          isSelected ? Icons.star_rounded : Icons.star_outline_rounded,
+          color: isSelected ? Colors.amber : kTextDark.withOpacity(0.2),
+          size: 48,
+        ),
       ),
     );
   }
@@ -101,19 +110,17 @@ class _FeedbackPageState extends State<FeedbackPage> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final size = MediaQuery.of(context).size;
-    final isSmall = size.width < 360;
 
     return Scaffold(
-      backgroundColor: kPaperBackground,
+      backgroundColor: kPaperBg,
       appBar: AppBar(
-        backgroundColor: kPaperBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kDarkBrownText),
+        iconTheme: const IconThemeData(color: kTextDark),
         title: Text(
           loc.feedback,
-          style: GoogleFonts.playfairDisplay(
-            color: kDarkBrownText,
+          style: GoogleFonts.outfit(
+            color: kTextDark,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -121,107 +128,121 @@ class _FeedbackPageState extends State<FeedbackPage> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.all(isSmall ? 16 : 20),
+          padding: const EdgeInsets.all(24.0),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 20),
-              _buildInputField(
-                controller: _descriptionController,
-                label: loc.description,
-                hint: loc.enterFeedbackDescription,
-                maxLines: 4,
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               Text(
-                loc.rating,
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: kDarkBrownText,
+                "Share your thoughts",
+                style: GoogleFonts.outfit(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: kTextDark,
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, _buildStar),
+              Text(
+                "How can we make Smart Diary better for you?",
+                style: GoogleFonts.outfit(
+                  fontSize: 16,
+                  color: kTextDark.withOpacity(0.5),
+                ),
               ),
-              const SizedBox(height: 30),
-              GestureDetector(
-                onTap: _submitFeedback,
-                child: Container(
-                  height: 55,
-                  decoration: BoxDecoration(
-                    color: kWaxSealPrimary,
-                    borderRadius: BorderRadius.circular(25),
-                    boxShadow: [
-                      BoxShadow(
-                        color: kWaxSealSecondary.withOpacity(0.4),
-                        blurRadius: 6,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      loc.submit,
-                      style: GoogleFonts.openSans(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                      ),
+
+              const SizedBox(height: 48),
+
+              Text(
+                loc.rating,
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: kTextDark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, _buildStar),
+                ),
+              ),
+
+              const SizedBox(height: 40),
+
+              Text(
+                loc.description,
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: kTextDark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.black.withOpacity(0.04)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.02),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
+                  ],
+                ),
+                child: TextField(
+                  controller: _descriptionController,
+                  maxLines: 6,
+                  style: GoogleFonts.outfit(fontSize: 16, color: kTextDark),
+                  decoration: InputDecoration(
+                    hintText: loc.enterFeedbackDescription,
+                    hintStyle: GoogleFonts.outfit(
+                      color: kTextDark.withOpacity(0.3),
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.all(20),
                   ),
+                ),
+              ),
+
+              const SizedBox(height: 48),
+
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: _isSubmitting ? null : _submitFeedback,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kAccentPurple,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(
+                          loc.submit,
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                 ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildInputField({
-    required TextEditingController controller,
-    required String label,
-    required String hint,
-    int maxLines = 1,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: kDarkBrownText,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            border: Border.all(color: kLineColor, width: 1.5),
-            borderRadius: BorderRadius.circular(25),
-          ),
-          child: TextField(
-            controller: controller,
-            maxLines: maxLines,
-            style: GoogleFonts.openSans(color: kDarkBrownText, fontSize: 17),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: GoogleFonts.openSans(
-                color: kDarkBrownText.withOpacity(0.5),
-              ),
-              border: InputBorder.none,
-            ),
-            cursorColor: kAccentTeal,
-          ),
-        ),
-      ],
     );
   }
 

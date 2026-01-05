@@ -9,6 +9,10 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'dart:io';
 
 final Dio _dio = Dio();
 final FlutterLocalNotificationsPlugin _notifications =
@@ -31,6 +35,14 @@ class _ReminderScreenState extends State<ReminderScreen> {
   TimeOfDay? _selectedTime;
   bool _isLoading = false;
 
+  // Voice & Transcription state
+  late final AudioRecorder _record;
+  late stt.SpeechToText _speech;
+  bool _speechEnabled = false;
+  bool _isRecording = false;
+  String? _audioPath;
+  String _listeningLocale = 'en-IN';
+
   List<Map<String, dynamic>> _reminders = [];
   bool _fetching = true;
 
@@ -46,6 +58,68 @@ class _ReminderScreenState extends State<ReminderScreen> {
     });
     _requestPermissions();
     _initNotifications().then((_) => _fetchReminders());
+
+    _record = AudioRecorder();
+    _speech = stt.SpeechToText();
+    _initSpeech();
+
+    // Initialize listening locale based on app locale
+    // Force English locale
+    _listeningLocale = 'en-IN';
+  }
+
+  Future<void> _initSpeech() async {
+    _speechEnabled = await _speech.initialize(
+      onStatus: (status) => print('Speech status: $status'),
+      onError: (error) => print('Speech error: $error'),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_isRecording) {
+      final path = await _record.stop();
+      await _speech.stop();
+      if (path != null) {
+        setState(() {
+          _isRecording = false;
+          _audioPath = path;
+        });
+      }
+    } else {
+      if (await _record.hasPermission()) {
+        final dir = await getTemporaryDirectory();
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final extension = Platform.isAndroid ? 'mp3' : 'm4a';
+        final path = '${dir.path}/reminder_voice_$timestamp.$extension';
+
+        await _record.start(
+          const RecordConfig(
+            encoder: AudioEncoder.wav,
+            bitRate: 256000,
+            sampleRate: 48000,
+            numChannels: 1,
+          ),
+          path: path,
+        );
+
+        if (_speechEnabled) {
+          _speech.listen(
+            localeId: _listeningLocale,
+            onResult: (result) {
+              setState(() {
+                _reminderController.text = result.recognizedWords;
+              });
+            },
+          );
+        }
+        setState(() => _isRecording = true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Voice permission denied')),
+        );
+      }
+    }
   }
 
   Future<void> _requestPermissions() async {
@@ -357,6 +431,14 @@ class _ReminderScreenState extends State<ReminderScreen> {
                         controller: _reminderController,
                         decoration: InputDecoration(
                           labelText: loc.reminder,
+                          prefixIcon: IconButton(
+                            icon: Icon(
+                              _isRecording ? Icons.stop : Icons.mic,
+                              color: _isRecording ? Colors.red : Colors.purple,
+                            ),
+                            onPressed: _toggleRecording,
+                          ),
+                          suffixIcon: null,
                           border: const OutlineInputBorder(),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -364,6 +446,18 @@ class _ReminderScreenState extends State<ReminderScreen> {
                           ),
                         ),
                       ),
+                      if (_isRecording)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, left: 4),
+                          child: Text(
+                            "Listening (${_listeningLocale.split('-')[0].toUpperCase()})...",
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _dateController,
@@ -521,6 +615,145 @@ class _ReminderScreenState extends State<ReminderScreen> {
     _reminderController.dispose();
     _dateController.dispose();
     _timeController.dispose();
+    _record.dispose();
     super.dispose();
+  }
+}
+
+class QuickReminderDialog extends StatefulWidget {
+  final String initialText;
+  const QuickReminderDialog({super.key, required this.initialText});
+
+  @override
+  State<QuickReminderDialog> createState() => _QuickReminderDialogState();
+}
+
+class _QuickReminderDialogState extends State<QuickReminderDialog> {
+  late TextEditingController _textCtrl;
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = TimeOfDay.now();
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _textCtrl = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveReminder() async {
+    setState(() => _isLoading = true);
+    try {
+      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final now = DateTime.now();
+      final dt = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _selectedTime.hour,
+        _selectedTime.minute,
+      );
+      final timeStr = DateFormat('HH:mm:ss').format(dt);
+
+      final dio = Dio();
+      await dio.post(
+        '$baseurl/api/reminders/$loginid',
+        data: {
+          'Reminder': _textCtrl.text.trim(),
+          'Date': dateStr,
+          'Time': timeStr,
+          'status': 'pending',
+        },
+      );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Reminder set successfully"),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        print("Set Reminder Error: $e");
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Failed to set reminder"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text("Set Reminder"),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _textCtrl,
+              decoration: const InputDecoration(labelText: "Reminder Title"),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                "Date: ${DateFormat('dd/MM/yyyy').format(_selectedDate)}",
+              ),
+              trailing: const Icon(Icons.calendar_today),
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _selectedDate,
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime(2100),
+                );
+                if (d != null) setState(() => _selectedDate = d);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text("Time: ${_selectedTime.format(context)}"),
+              trailing: const Icon(Icons.access_time),
+              onTap: () async {
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: _selectedTime,
+                );
+                if (t != null) setState(() => _selectedTime = t);
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("CANCEL"),
+        ),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _saveReminder,
+          child: _isLoading
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text("SAVE"),
+        ),
+      ],
+    );
   }
 }

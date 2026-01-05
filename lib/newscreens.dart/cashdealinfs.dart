@@ -8,7 +8,7 @@ import 'package:smartdiary/API/RegisterApi.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
 
 class CashDealingsScreen extends StatefulWidget {
-  final Function(Locale) onLanguageChanged; // ONLY THIS LINE ADDED
+  final Function(Locale) onLanguageChanged;
   const CashDealingsScreen({super.key, required this.onLanguageChanged});
 
   @override
@@ -22,6 +22,7 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
 
   List<dynamic> historyList = [];
   String currentBalance = "0.00";
+  String _selectedFilter = "All"; // "All", "Daily", "Monthly"
 
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _descCtrl = TextEditingController();
@@ -105,6 +106,42 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
     } catch (e) {
       print("HISTORY ERROR: $e");
     }
+  }
+
+  List<dynamic> get _filteredHistory {
+    if (_selectedFilter == "All") return historyList;
+
+    return historyList.where((item) {
+      if (item["date"] == null) return false;
+      try {
+        final date = _dateFormat.parse(item["date"]);
+        if (_selectedFilter == "Daily") {
+          return date.year == _selectedDate.year &&
+              date.month == _selectedDate.month &&
+              date.day == _selectedDate.day;
+        } else if (_selectedFilter == "Monthly") {
+          return date.year == _selectedDate.year &&
+              date.month == _selectedDate.month;
+        }
+      } catch (e) {
+        return false;
+      }
+      return false;
+    }).toList();
+  }
+
+  Map<String, double> get _filterTotals {
+    double income = 0;
+    double expense = 0;
+    for (var item in _filteredHistory) {
+      final amt = double.tryParse(item["amount"].toString()) ?? 0;
+      if (item["type"] == "income") {
+        income += amt;
+      } else if (item["type"] == "expense") {
+        expense += amt;
+      }
+    }
+    return {"income": income, "expense": expense};
   }
 
   // Add Income (Separate API)
@@ -401,16 +438,61 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
 
                   const SizedBox(height: 20),
 
-                  Text(
-                    loc.recentHistory,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
+                  const SizedBox(height: 20),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        loc.recentHistory,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                      DropdownButton<String>(
+                        value: _selectedFilter,
+                        underline: const SizedBox(),
+                        items: ["All", "Daily", "Monthly"]
+                            .map(
+                              (f) => DropdownMenuItem(
+                                value: f,
+                                child: Text(
+                                  f,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null)
+                            setState(() => _selectedFilter = val);
+                        },
+                      ),
+                    ],
                   ),
+
+                  if (_selectedFilter != "All") ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _summaryItem(
+                          label: "Income",
+                          amount: _filterTotals["income"]!,
+                          color: Colors.green,
+                        ),
+                        const SizedBox(width: 12),
+                        _summaryItem(
+                          label: "Expense",
+                          amount: _filterTotals["expense"]!,
+                          color: Colors.red,
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 12),
 
-                  historyList.isEmpty
+                  _filteredHistory.isEmpty
                       ? Container(
                           padding: const EdgeInsets.all(18),
                           alignment: Alignment.center,
@@ -426,9 +508,9 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
                       : ListView.builder(
                           physics: const NeverScrollableScrollPhysics(),
                           shrinkWrap: true,
-                          itemCount: historyList.length,
+                          itemCount: _filteredHistory.length,
                           itemBuilder: (context, index) {
-                            final item = historyList[index];
+                            final item = _filteredHistory[index];
 
                             // decide right side widget content
                             Widget rightSide;
@@ -488,6 +570,36 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
                           },
                         ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryItem({
+    required String label,
+    required double amount,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 10, color: color)),
+            Text(
+              "₹${amount.toStringAsFixed(2)}",
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: color,
               ),
             ),
           ],

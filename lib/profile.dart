@@ -1,19 +1,13 @@
-// lib/newscreens.dart/profilescreen.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:dio/dio.dart';
-import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/API/profileapi.dart';
 import 'package:smartdiary/editprofile.dart';
-import 'package:smartdiary/j.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
 
-const Color kPaperBackground = Color(0xFFFAF7ED);
-const Color kLineColor = Color(0xFFE0DCCF);
-const Color kDarkBrownText = Color(0xFF4A3B30);
-const Color kAccentTeal = Color(0xFF4CAF50);
-const Color kWaxSealPrimary = Color(0xFF33691E);
-const Color kWaxSealSecondary = Color(0xFF689F38);
+// Consistent colors
+const Color kAccentPurple = Color(0xFF6C5CE7);
+const Color kPaperBg = Color(0xFFF5F5F7);
+const Color kTextDark = Color(0xFF2D2D2D);
 
 class ProfileScreen extends StatefulWidget {
   final Function(Locale) onLanguageChanged;
@@ -24,15 +18,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final Dio dio = Dio();
   bool isLoading = true;
-
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _addressController = TextEditingController();
-
-  String gender = "Male";
 
   @override
   void initState() {
@@ -43,180 +29,227 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadProfile() async {
     setState(() => isLoading = true);
     await fetchProfileGlobally();
-    _nameController.text = userNameNotifier.value;
-    _emailController.text = userEmailNotifier.value;
-    _phoneController.text = userPhoneNotifier.value;
-    _addressController.text = userAddressNotifier.value;
-    gender = userGenderNotifier.value;
-    setState(() => isLoading = false);
+    if (mounted) setState(() => isLoading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final size = MediaQuery.of(context).size;
-    final isSmall = size.width < 360;
 
     return Scaffold(
-      backgroundColor: kPaperBackground,
+      backgroundColor: kPaperBg,
       appBar: AppBar(
         title: Text(
           loc.profile,
-          style: GoogleFonts.playfairDisplay(
-            color: kDarkBrownText,
+          style: GoogleFonts.outfit(
+            color: kTextDark,
             fontWeight: FontWeight.bold,
           ),
         ),
         centerTitle: true,
-        backgroundColor: kPaperBackground,
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: kDarkBrownText),
+        iconTheme: const IconThemeData(color: kTextDark),
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isSmall ? 16 : 20,
-                  vertical: 20,
-                ),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 10),
-                    _buildField(loc.name, _nameController),
-                    const SizedBox(height: 15),
-                    _buildField(loc.email, _emailController),
-                    const SizedBox(height: 15),
-                    _buildField(loc.phone, _phoneController),
-                    const SizedBox(height: 15),
-                    _buildDropdown(loc.gender),
-                    const SizedBox(height: 15),
-                    _buildField(loc.address, _addressController, maxLines: 3),
-                    const SizedBox(height: 40),
-                    _buildSaveButton(loc),
-                  ],
-                ),
+          ? const Center(child: CircularProgressIndicator(color: kAccentPurple))
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                children: [
+                  // Profile Header
+                  Center(
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(
+                              color: kAccentPurple.withOpacity(0.2),
+                              width: 3,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: kAccentPurple.withOpacity(0.1),
+                                blurRadius: 20,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Text(
+                              userNameNotifier.value.isNotEmpty
+                                  ? userNameNotifier.value[0].toUpperCase()
+                                  : "?",
+                              style: GoogleFonts.outfit(
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                                color: kAccentPurple,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: kAccentPurple,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.verified_user,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    userNameNotifier.value,
+                    style: GoogleFonts.outfit(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: kTextDark,
+                    ),
+                  ),
+                  Text(
+                    userEmailNotifier.value,
+                    style: GoogleFonts.outfit(
+                      fontSize: 14,
+                      color: kTextDark.withOpacity(0.5),
+                    ),
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // Profile Details
+                  _buildProfileTile(
+                    Icons.email_outlined,
+                    loc.email,
+                    userEmailNotifier.value,
+                  ),
+                  _buildProfileTile(
+                    Icons.phone_outlined,
+                    loc.phone,
+                    userPhoneNotifier.value,
+                  ),
+                  _buildProfileTile(
+                    Icons.wc_outlined,
+                    loc.gender,
+                    userGenderNotifier.value,
+                  ),
+                  _buildProfileTile(
+                    Icons.location_on_outlined,
+                    loc.address,
+                    userAddressNotifier.value,
+                  ),
+
+                  const SizedBox(height: 40),
+
+                  // Action Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final updated = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => EditProfileScreen(
+                              name: userNameNotifier.value,
+                              email: userEmailNotifier.value,
+                              phone: userPhoneNotifier.value,
+                              gender: userGenderNotifier.value,
+                              address: userAddressNotifier.value,
+                              onLanguageChanged: widget.onLanguageChanged,
+                            ),
+                          ),
+                        );
+                        if (updated == true) _loadProfile();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kAccentPurple,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        loc.editProfile,
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
               ),
             ),
     );
   }
 
-  Widget _buildField(
-    String label,
-    TextEditingController controller, {
-    int maxLines = 1,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: kDarkBrownText,
+  Widget _buildProfileTile(IconData icon, String label, String value) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.black.withOpacity(0.04)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            border: Border.all(color: kLineColor, width: 1.5),
-            borderRadius: BorderRadius.circular(25),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: kAccentPurple.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: kAccentPurple, size: 22),
           ),
-          child: TextField(
-            controller: controller,
-            readOnly: true,
-            maxLines: maxLines,
-            cursorColor: kAccentTeal,
-            style: GoogleFonts.openSans(color: kDarkBrownText, fontSize: 17),
-            decoration: const InputDecoration(border: InputBorder.none),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdown(String label) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: kDarkBrownText,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
-            border: Border.all(color: kLineColor, width: 1.5),
-            borderRadius: BorderRadius.circular(25),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                gender,
-                style: GoogleFonts.openSans(
-                  color: kDarkBrownText,
-                  fontSize: 17,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.outfit(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: kTextDark.withOpacity(0.4),
+                  ),
                 ),
-              ),
-              const Icon(Icons.arrow_drop_down, color: kDarkBrownText),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSaveButton(AppLocalizations loc) {
-    return GestureDetector(
-      onTap: () async {
-        final updated = await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => EditProfileScreen(
-              name: _nameController.text,
-              email: _emailController.text,
-              phone: _phoneController.text,
-              gender: gender,
-              address: _addressController.text,
-              onLanguageChanged: widget.onLanguageChanged,
+                Text(
+                  value,
+                  style: GoogleFonts.outfit(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: kTextDark,
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-        if (updated == true) await _loadProfile();
-      },
-      child: Container(
-        height: 55,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: kWaxSealPrimary,
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 6,
-              offset: Offset(0, 3),
-            ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          loc.editProfile,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 18,
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        ],
       ),
     );
   }

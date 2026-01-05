@@ -11,8 +11,8 @@ import 'package:smartdiary/newscreens.dart/cashdealinfs.dart';
 import 'package:smartdiary/newscreens.dart/reminder.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'dart:io';
-
 import 'package:smartdiary/profile.dart';
 import 'package:smartdiary/sendcomplaint.dart';
 import 'package:smartdiary/sendfeedback.dart';
@@ -28,7 +28,6 @@ const Color kSoftLine = Color(0xFFECECEC);
 
 final Dio _dio = Dio();
 
-// Main Screen to handle navigation
 class HomeScreennn extends StatefulWidget {
   final Function(Locale) onLanguageChanged;
   const HomeScreennn({super.key, required this.onLanguageChanged});
@@ -59,6 +58,47 @@ class _HomeScreennnState extends State<HomeScreennn> {
       appBar: AppBar(
         title: Text(loc.appName),
         actions: [
+          if (_selectedIndex == 0) ...[
+            IconButton(
+              icon: const Icon(Icons.people_outline),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ProfileScreen(
+                      onLanguageChanged: widget.onLanguageChanged,
+                    ),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.feedback_outlined),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => FeedbackPage(
+                      onLanguageChanged: widget.onLanguageChanged,
+                    ),
+                  ),
+                );
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.report_problem_outlined),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ComplaintPage(
+                      onLanguageChanged: widget.onLanguageChanged,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
           PopupMenuButton<Locale>(
             icon: const Icon(Icons.language, color: kAccentPurple),
             onSelected: (Locale locale) => widget.onLanguageChanged(locale),
@@ -153,61 +193,7 @@ class _HomePreviewScreenState extends State<HomePreviewScreen> {
                   ),
                   child: Column(
                     children: [
-                      const SizedBox(height: 8),
-                      AppBar(
-                        actions: [
-                          IconButton(
-                            icon: Icon(Icons.people),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ProfileScreen(
-                                    onLanguageChanged: widget.onLanguageChanged,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.feedback_outlined),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => FeedbackPage(
-                                    onLanguageChanged: widget.onLanguageChanged,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.report_problem_outlined),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ComplaintPage(
-                                    onLanguageChanged: widget.onLanguageChanged,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                        title: Text(
-                          loc.appName,
-                          style: TextStyle(
-                            fontFamily: GoogleFonts.openSans(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: kTextDark,
-                            ).fontFamily,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       Container(
                         decoration: BoxDecoration(
                           color: kCardBackground,
@@ -231,6 +217,8 @@ class _HomePreviewScreenState extends State<HomePreviewScreen> {
                               _WelcomeCard(),
                               const SizedBox(height: 14),
                               _AiDigestCard(),
+                              const SizedBox(height: 18),
+                              const _RecentRemindersFetcher(),
                               const SizedBox(height: 18),
                               Text(
                                 loc.smartTools,
@@ -377,12 +365,15 @@ class _AiDigestCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.menu_book, color: kAccentPurple),
                     const SizedBox(width: 8),
-                    Text(
-                      loc.aiDigest,
-                      style: GoogleFonts.openSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: kAccentPurple,
+                    Flexible(
+                      child: Text(
+                        loc.aiDigest,
+                        style: GoogleFonts.openSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: kAccentPurple,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -511,34 +502,6 @@ Widget bottomTitleWidgets(double value, TitleMeta meta) {
   );
 }
 
-class _LegendDot extends StatelessWidget {
-  final Color color;
-  final String label;
-  const _LegendDot({required this.color, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context)!;
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label == 'Mood' ? loc.mood : loc.entries,
-          style: GoogleFonts.openSans(fontSize: 12, color: Colors.black54),
-        ),
-      ],
-    );
-  }
-}
-
 void _showNewEntryDialog(BuildContext context) {
   showDialog(
     context: context,
@@ -565,8 +528,13 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
   Map<String, dynamic> _apiSuggestion = {};
 
   late final AudioRecorder _record;
+  late stt.SpeechToText _speech;
+  bool _speechEnabled = false;
   bool _isRecording = false;
   String? _audioPath;
+
+  // Transcription language state
+  String _listeningLocale = 'en-IN';
 
   bool get _hasContent =>
       _entryCtrl.text.trim().isNotEmpty || _audioPath != null;
@@ -575,7 +543,20 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
   void initState() {
     super.initState();
     _record = AudioRecorder();
+    _speech = stt.SpeechToText();
+    _initSpeech();
     _entryCtrl.addListener(() => setState(() {}));
+
+    // Force English locale
+    _listeningLocale = 'en-IN';
+  }
+
+  Future<void> _initSpeech() async {
+    _speechEnabled = await _speech.initialize(
+      onStatus: (status) => print('Speech status: $status'),
+      onError: (error) => print('Speech error: $error'),
+    );
+    setState(() {});
   }
 
   @override
@@ -588,7 +569,11 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
   Future<void> _toggleRecording() async {
     final loc = AppLocalizations.of(context)!;
     if (_isRecording) {
+      // STOP RECORDING
       final path = await _record.stop();
+      // STOP LISTENING
+      await _speech.stop();
+
       if (path != null) {
         setState(() {
           _isRecording = false;
@@ -596,6 +581,7 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
         });
       }
     } else {
+      // START RECORDING
       if (await _record.hasPermission()) {
         final dir = await getTemporaryDirectory();
         final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -603,13 +589,27 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
         final path = '${dir.path}/voice_$timestamp.$extension';
 
         await _record.start(
-          RecordConfig(
-            encoder: Platform.isAndroid ? AudioEncoder.wav : AudioEncoder.aacLc,
-            bitRate: 128000,
-            sampleRate: 44100,
+          const RecordConfig(
+            encoder: AudioEncoder.wav,
+            bitRate: 256000,
+            sampleRate: 48000,
+            numChannels: 1,
           ),
           path: path,
         );
+
+        // START LISTENING
+        if (_speechEnabled) {
+          _speech.listen(
+            localeId: _listeningLocale,
+            onResult: (result) {
+              setState(() {
+                _entryCtrl.text = result.recognizedWords;
+              });
+            },
+          );
+        }
+
         setState(() => _isRecording = true);
       } else {
         ScaffoldMessenger.of(
@@ -617,75 +617,6 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
         ).showSnackBar(SnackBar(content: Text(loc.voiceNote)));
       }
     }
-  }
-
-  Future<void> _pickDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-      helpText: '',
-      cancelText: 'CANCEL',
-      confirmText: 'OK',
-      builder: (context, child) {
-        final themed = Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF6B48FF),
-              onPrimary: Colors.white,
-              surface: Color(0xFFF5F5F7),
-              onSurface: Color(0xFF2D2D2D),
-            ),
-            textButtonTheme: TextButtonThemeData(
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF6B48FF),
-              ),
-            ),
-            dialogBackgroundColor: Colors.white,
-          ),
-          child: child!,
-        );
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFF5F5F7),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: () => Navigator.pop(context),
-                    color: const Color(0xFF6B48FF),
-                  ),
-                  Text(
-                    DateFormat('MMMM yyyy').format(_selectedDate),
-                    style: GoogleFonts.openSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF2D2D2D),
-                    ),
-                  ),
-                  const SizedBox(width: 40),
-                ],
-              ),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: double.infinity),
-              child: themed,
-            ),
-          ],
-        );
-      },
-    );
-    if (picked != null && picked != _selectedDate)
-      setState(() => _selectedDate = picked);
   }
 
   Future<void> _analyzeWithAPI() async {
@@ -713,7 +644,7 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
         '$baseurl/api/dailyactivities/$loginid',
         data: formData,
       );
-      print(response.data);
+      print("#########,${response.data}");
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = response.data as Map<String, dynamic>;
         setState(() {
@@ -723,8 +654,13 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                 loc.activityAdded ??
                 'Activity added successfully',
             'predicted_mood': data['predicted_mood'] ?? 'neutral',
+            'transcription': data['transcription'],
           };
           _showSuggestion = true;
+          // Optionally auto-fill transcription into the text area if it was empty
+          if (_entryCtrl.text.isEmpty && data['transcription'] != null) {
+            _entryCtrl.text = data['transcription'];
+          }
         });
       }
     } on DioException catch (e) {
@@ -791,30 +727,27 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                     color: const Color(0xFF2D2D2D),
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => _pickDate(context),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F5F7),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _dateFormat.format(_selectedDate),
-                          style: GoogleFonts.openSans(
-                            fontSize: 15,
-                            color: const Color(0xFF2D2D2D),
-                          ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F5F7),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _dateFormat.format(_selectedDate),
+                        style: GoogleFonts.openSans(
+                          fontSize: 15,
+                          color: const Color(0xFF2D2D2D),
                         ),
-                        const Icon(Icons.keyboard_arrow_down),
-                      ],
-                    ),
+                      ),
+                      const Icon(Icons.today, color: Colors.grey),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -839,18 +772,54 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                         ),
                       ),
                     ),
+
+                    // English only
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        _isRecording
-                            ? loc.recording
-                            : _audioPath != null
-                            ? loc.voiceRecorded
-                            : loc.voiceNote,
-                        style: GoogleFonts.openSans(
-                          fontSize: 13,
-                          color: Colors.black54,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isRecording
+                                ? (_speech.isListening
+                                      ? "Listening..."
+                                      : loc.recording)
+                                : _audioPath != null
+                                ? loc.voiceRecorded
+                                : loc.voiceNote,
+                            style: GoogleFonts.openSans(
+                              fontSize: 13,
+                              color: _isRecording ? Colors.red : Colors.black54,
+                              fontWeight: _isRecording
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          if (_isRecording && _speech.isListening)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                "Speak now... text will appear in the box below.",
+                                style: GoogleFonts.openSans(
+                                  fontSize: 11,
+                                  color: Colors.blueAccent,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            ),
+                          if (_isAnalyzing)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                "AI is analyzing your entry...",
+                                style: GoogleFonts.openSans(
+                                  fontSize: 11,
+                                  color: Colors.blueAccent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -906,8 +875,10 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                   icon: Icons.save,
                   color: const Color(0xFF6B48FF),
                   onTap: _hasContent
-                      ? () {
+                      ? () async {
+                          final text = _entryCtrl.text.trim();
                           Navigator.pop(context);
+                          _showReminderPrompt(context, text);
                         }
                       : null,
                 ),
@@ -1055,6 +1026,252 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
       ),
     );
   }
+
+  void _showReminderPrompt(BuildContext context, String entryText) {
+    showDialog(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text("Set Reminder?"),
+        content: const Text("Would you like to set a reminder for this entry?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text("NO"),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(c);
+              _showQuickReminderDialog(context, entryText);
+            },
+            child: const Text("YES"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showQuickReminderDialog(BuildContext context, String initialText) {
+    showDialog(
+      context: context,
+      builder: (c) => QuickReminderDialog(initialText: initialText),
+    );
+  }
+}
+
+class _RecentRemindersFetcher extends StatefulWidget {
+  const _RecentRemindersFetcher();
+
+  @override
+  State<_RecentRemindersFetcher> createState() =>
+      _RecentRemindersFetcherState();
+}
+
+class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
+  List<Map<String, dynamic>> _upcoming = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final response = await _dio.get('$baseurl/api/reminders/$loginid');
+      if (response.statusCode == 200) {
+        final list = (response.data as List).cast<Map<String, dynamic>>();
+        final now = DateTime.now();
+        List<Map<String, dynamic>> parsed = [];
+
+        for (var item in list) {
+          try {
+            final dStr = item['Date'];
+            final tStr = item['Time'];
+            if (dStr != null && tStr != null) {
+              // Parse Date
+              DateTime date = DateFormat('yyyy-MM-dd').parse(dStr);
+              // Parse Time
+              TimeOfDay time;
+              try {
+                time = TimeOfDay.fromDateTime(
+                  DateFormat('HH:mm:ss').parse(tStr),
+                );
+              } catch (_) {
+                try {
+                  time = TimeOfDay.fromDateTime(DateFormat.jm().parse(tStr));
+                } catch (__) {
+                  final p = tStr.split(':');
+                  time = TimeOfDay(
+                    hour: int.parse(p[0]),
+                    minute: int.parse(p[1].split(' ')[0]),
+                  );
+                }
+              }
+
+              final dt = DateTime(
+                date.year,
+                date.month,
+                date.day,
+                time.hour,
+                time.minute,
+              );
+              if (dt.isAfter(now)) {
+                item['_dt'] = dt;
+                parsed.add(item);
+              }
+            }
+          } catch (e) {
+            // skip bad data
+          }
+        }
+
+        parsed.sort(
+          (a, b) => (a['_dt'] as DateTime).compareTo(b['_dt'] as DateTime),
+        );
+
+        if (mounted) {
+          print("Upcoming Reminders Count: ${parsed.length}");
+          setState(() {
+            _upcoming = parsed.take(3).toList();
+            _isLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading)
+      return const SizedBox(
+        height: 50,
+        child: Center(child: CircularProgressIndicator()),
+      );
+
+    // Always show the container
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.notifications_active_outlined,
+                color: Colors.orange,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                "Upcoming Reminders",
+                style: GoogleFonts.openSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: kTextDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_upcoming.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Text(
+                "No upcoming reminders found.",
+                style: GoogleFonts.openSans(fontSize: 13, color: Colors.grey),
+              ),
+            )
+          else
+            ..._upcoming.map((item) {
+              final dt = item['_dt'] as DateTime;
+              final isToday =
+                  dt.day == DateTime.now().day &&
+                  dt.month == DateTime.now().month &&
+                  dt.year == DateTime.now().year;
+              final dateStr = isToday
+                  ? "Today"
+                  : DateFormat('MMM d').format(dt);
+              final timeStr = DateFormat('h:mm a').format(dt);
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10.0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['Reminder'] ?? 'Untitled',
+                            style: GoogleFonts.openSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            "$dateStr at $timeStr",
+                            style: GoogleFonts.openSans(
+                              fontSize: 11,
+                              color: Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isToday)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          "SOON",
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.orange,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }).toList(),
+        ],
+      ),
+    );
+  }
 }
 
 class _GraphDataFetcher extends StatefulWidget {
@@ -1083,6 +1300,7 @@ class _GraphDataFetcherState extends State<_GraphDataFetcher> {
       final response = await _dio.get(
         '$baseurl/api/viewactivitygraph/$loginid',
       );
+      print("ActivityGraph Response: ${response.data}");
 
       if (!mounted) return;
 
@@ -1104,12 +1322,64 @@ class _GraphDataFetcherState extends State<_GraphDataFetcher> {
         }
 
         if (data['mood_graph'] != null) {
+          final moodSums = <String, double>{};
+          final moodCounts = <String, int>{};
+
           for (var item in data['mood_graph']) {
             final date = item['date'] as String;
             final value = (item['mood_value'] as num?)?.toDouble() ?? 0.0;
+
+            moodSums[date] = (moodSums[date] ?? 0) + value;
+            moodCounts[date] = (moodCounts[date] ?? 0) + 1;
+          }
+
+          moodSums.forEach((date, total) {
+            final count = moodCounts[date] ?? 1;
+            final average = total / count;
+
             final index = getWeekIndex(date);
             if (index >= 0 && index < 7) {
+              moodValues[index] = average;
+            }
+          });
+        }
+
+        // Prioritize daily_summary if available
+        if (data['daily_summary'] != null) {
+          final summary = data['daily_summary'];
+          if (summary is Map<String, dynamic>) {
+            final date = summary['date'] as String;
+            final mood = (summary['predicted_mood'] as String).toLowerCase();
+
+            final index = getWeekIndex(date);
+            if (index >= 0 && index < 7) {
+              double value = 3.0; // Default neutral
+              if (['joy', 'happy', 'excited'].contains(mood))
+                value = 5.0;
+              else if (['sad', 'fear', 'angry', 'disgust'].contains(mood))
+                value = 1.0;
+              else if (['neutral'].contains(mood))
+                value = 3.0;
+
               moodValues[index] = value;
+            }
+          } else if (summary is List) {
+            for (var item in summary) {
+              if (item is Map<String, dynamic>) {
+                final date = item['date'] as String;
+                final mood = (item['predicted_mood'] as String).toLowerCase();
+                final index = getWeekIndex(date);
+                if (index >= 0 && index < 7) {
+                  double value = 3.0;
+                  if (['joy', 'happy', 'excited'].contains(mood))
+                    value = 5.0;
+                  else if (['sad', 'fear', 'angry', 'disgust'].contains(mood))
+                    value = 1.0;
+                  else if (['neutral'].contains(mood))
+                    value = 3.0;
+                  moodValues[index] = value;
+                }
+              }
             }
           }
         }
@@ -1142,7 +1412,7 @@ class _GraphDataFetcherState extends State<_GraphDataFetcher> {
 
   @override
   Widget build(BuildContext context) {
-    return _TrackerCardWithData(
+    return _EmojiTrackerCard(
       moodValues: moodValues,
       activityValues: activityCounts,
       isLoading: isLoading,
@@ -1150,22 +1420,31 @@ class _GraphDataFetcherState extends State<_GraphDataFetcher> {
   }
 }
 
-class _TrackerCardWithData extends StatelessWidget {
+class _EmojiTrackerCard extends StatelessWidget {
   final List<double> moodValues;
   final List<double> activityValues;
   final bool isLoading;
 
-  const _TrackerCardWithData({
+  const _EmojiTrackerCard({
     required this.moodValues,
     required this.activityValues,
     required this.isLoading,
   });
 
+  String _getEmoji(double value) {
+    if (value >= 4.5) return '😍';
+    if (value >= 3.5) return '😊';
+    if (value >= 2.5) return '😐';
+    if (value >= 1.5) return '😔';
+    if (value > 0) return '😢';
+    return '😶';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
       return Container(
-        height: 160,
+        height: 120,
         decoration: BoxDecoration(
           color: kCardBackground,
           borderRadius: BorderRadius.circular(12),
@@ -1180,90 +1459,53 @@ class _TrackerCardWithData extends StatelessWidget {
     final labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     return Container(
-      height: 160,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
       decoration: BoxDecoration(
         color: kCardBackground,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: kSoftLine),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Column(
-        children: [
-          Expanded(
-            child: BarChart(
-              BarChartData(
-                maxY: 8,
-                titlesData: FlTitlesData(
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  topTitles: AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 36,
-                      getTitlesWidget: (value, meta) {
-                        final index = value.toInt();
-                        if (index < 0 || index >= labels.length)
-                          return const SizedBox();
-                        return SideTitleWidget(
-                          meta: meta,
-                          child: Text(
-                            labels[index],
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.black54,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                barGroups: List.generate(7, (i) {
-                  return BarChartGroupData(
-                    x: i,
-                    barsSpace: 6,
-                    barRods: [
-                      BarChartRodData(
-                        toY: moodValues[i],
-                        width: 8,
-                        color: kPink,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                      BarChartRodData(
-                        toY: activityValues[i],
-                        width: 8,
-                        color: Colors.lightBlueAccent,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4),
-                        ),
-                      ),
-                    ],
-                  );
-                }),
-                borderData: FlBorderData(show: false),
-                gridData: FlGridData(show: false),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              _LegendDot(color: kPink, label: 'Mood'),
-              SizedBox(width: 12),
-              _LegendDot(color: Colors.lightBlueAccent, label: 'Entries'),
-            ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: List.generate(7, (i) {
+          bool isToday = DateTime.now().weekday == (i + 1);
+          return Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: isToday
+                        ? kAccentPurple.withOpacity(0.1)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    _getEmoji(moodValues[i]),
+                    style: const TextStyle(fontSize: 22),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  labels[i],
+                  style: GoogleFonts.openSans(
+                    fontSize: 10,
+                    fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                    color: isToday ? kAccentPurple : Colors.black45,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
       ),
     );
   }

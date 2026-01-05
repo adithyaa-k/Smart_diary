@@ -6,24 +6,38 @@ import 'package:smartdiary/j.dart';
 final Dio _dio = Dio();
 int? loginid;
 
-/// Login API
+/// Send OTP to Email
+Future<bool> sendOTP(String email) async {
+  try {
+    final response = await _dio.post(
+      "$baseurl/api/login/", // Placeholder endpoint
+      data: {"username": email},
+    );
+    print("response.data: ${response.data}");
+    loginid = response.data["login_id"];
+    return response.statusCode == 200 || response.statusCode == 201;
+  } catch (e) {
+    print("Send OTP Error: $e");
+    return false;
+  }
+}
+
+/// Login API with OTP
 Future<void> loginUser({
-  required String username,
-  required String password,
+  required String email,
+  required String otp,
   required BuildContext context,
-  required Function(Locale) onLanguageChanged, // REQUIRED
+  required Function(Locale) onLanguageChanged,
 }) async {
   try {
-    final data = FormData.fromMap({"username": username, "password": password});
+    final data = FormData.fromMap({
+      "email": email,
+      "otp": otp,
+      "login_id": loginid,
+    });
 
-    final response = await _dio.post(
-      "$baseurl/api/login/", // replace with your actual endpoint
-      data: data,
-      options: Options(contentType: "multipart/form-data"),
-    );
+    final response = await _dio.post("$baseurl/api/verify_otp/", data: data);
     print(response.data);
-
-    String message = "Login failed";
 
     final respData = response.data;
     if (response.statusCode == 200 || response.statusCode == 201) {
@@ -36,46 +50,19 @@ Future<void> loginUser({
         ),
         (route) => false,
       );
-      if (respData is Map<String, dynamic>) {
-        message = respData['message'] ?? "Login successful";
-        // You can also save token or user data here
-      } else if (respData is List &&
-          respData.isNotEmpty &&
-          respData[0] is Map) {
-        message = respData[0]['message'] ?? "Login successful";
-      } else if (respData is String) {
-        message = respData;
-      }
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
     } else {
+      String message = "Login failed";
       if (respData is Map<String, dynamic>) {
-        message = respData['message'] ?? "Login failed";
-      } else if (respData is List &&
-          respData.isNotEmpty &&
-          respData[0] is Map) {
-        message = respData[0]['message'] ?? "Login failed";
-      } else if (respData is String) {
-        message = respData;
+        message = respData['message'] ?? message;
       }
-
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
     }
   } on DioException catch (e) {
-    String msg = "API error";
-    final data = e.response?.data;
-    if (data is Map<String, dynamic>) {
-      msg = data['message'] ?? msg;
-    } else if (data is List && data.isNotEmpty && data[0] is Map) {
-      msg = data[0]['message'] ?? msg;
-    } else if (data is String) {
-      msg = data;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text("API Error: ${e.message}")));
   } catch (e) {
     ScaffoldMessenger.of(
       context,

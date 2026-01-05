@@ -1,15 +1,12 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/Register.dart';
 
-const Color kPaperBackground = Color(0xFFFAF7ED);
-const Color kLineColor = Color(0xFFE0DCCF);
-const Color kDarkBrownText = Color(0xFF4A3B30);
-const Color kAccentTeal = Color(0xFF4CAF50);
-const Color kWaxSealPrimary = Color(0xFF33691E);
-const Color kWaxSealSecondary = Color(0xFF689F38);
+// Using consistent colors from j.dart
+const Color kAccentPurple = Color(0xFF6C5CE7);
+const Color kPaperBg = Color(0xFFF5F5F7);
+const Color kTextDark = Color(0xFF2D2D2D);
 
 class JournalLoginPage extends StatefulWidget {
   final Function(Locale) onLanguageChanged;
@@ -20,329 +17,298 @@ class JournalLoginPage extends StatefulWidget {
 }
 
 class _JournalLoginPageState extends State<JournalLoginPage> {
-  bool _passwordVisible = false;
-  final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _otpController = TextEditingController();
+
+  int _currentStep = 0; // 0: Email, 1: OTP
+  bool _isLoading = false;
+
+  Future<void> _handleNext() async {
+    if (_emailController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please enter your email")));
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    if (_currentStep == 0) {
+      // Send OTP
+      bool success = await sendOTP(_emailController.text.trim());
+      if (success) {
+        setState(() {
+          _currentStep = 1;
+          _isLoading = false;
+        });
+      } else {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Failed to send OTP. Please try again."),
+          ),
+        );
+      }
+    } else {
+      // Verify OTP and Login
+      if (_otpController.text.trim().isEmpty) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Please enter the OTP")));
+        return;
+      }
+
+      await loginUser(
+        email: _emailController.text.trim(),
+        otp: _otpController.text.trim(),
+        context: context,
+        onLanguageChanged: widget.onLanguageChanged,
+      );
+      setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kPaperBackground,
-      body: CustomPaint(
-        painter: LinedPaperPainter(lineColor: kLineColor),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 40.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Icon(
-                      Icons.menu_book_rounded,
-                      size: 80,
-                      color: kDarkBrownText,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Welcome Back',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.playfairDisplay(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: kDarkBrownText,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Log in to your diary',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.openSans(
-                    fontSize: 16,
-                    color: kDarkBrownText.withOpacity(0.7),
-                  ),
-                ),
-                const SizedBox(height: 60),
-
-                _buildJournalInputField(
-                  label: 'Username',
-                  hint: 'Enter username',
-                  controller: _usernameController,
-                ),
-                const SizedBox(height: 35),
-
-                _buildJournalPasswordInputField(
-                  controller: _passwordController,
-                  label: 'Password',
-                  hint: '••••••••',
-                  isVisible: _passwordVisible,
-                  onToggle: () {
-                    setState(() {
-                      _passwordVisible = !_passwordVisible;
-                    });
-                  },
-                ),
-                const SizedBox(height: 50),
-
-                Center(
-                  child: SizedBox(
-                    width: 140,
-                    height: 140,
-                    child: GestureDetector(
-                      onTap: () async {
-                        await loginUser(
-                          username: _usernameController.text.trim(),
-                          password: _passwordController.text.trim(),
-                          context: context,
-                          onLanguageChanged:
-                              widget.onLanguageChanged, // PASS FROM PARENT
-                        );
-                      },
-                      child: CustomPaint(
-                        painter: WaxSealPainter(
-                          primaryColor: kWaxSealPrimary,
-                          secondaryColor: kWaxSealSecondary,
-                        ),
-                        child: Center(
-                          child: Text(
-                            'LOGIN',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.openSans(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              height: 1.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 30),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      "Don't have an account? ",
-                      style: GoogleFonts.openSans(
-                        color: kDarkBrownText.withOpacity(0.7),
-                        fontSize: 15,
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => JournalRegisterPage(
-                              onLanguageChanged: widget.onLanguageChanged,
-                            ),
-                          ),
-                        );
-                      },
-                      child: Text(
-                        "Register",
-                        style: GoogleFonts.openSans(
-                          color: kDarkBrownText,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 60),
-              ],
+      backgroundColor: kPaperBg,
+      body: Stack(
+        children: [
+          // Decorative background elements
+          Positioned(
+            top: -100,
+            right: -100,
+            child: CircleAvatar(
+              radius: 150,
+              backgroundColor: kAccentPurple.withOpacity(0.05),
             ),
           ),
-        ),
+          Positioned(
+            bottom: -50,
+            left: -50,
+            child: CircleAvatar(
+              radius: 100,
+              backgroundColor: kAccentPurple.withOpacity(0.03),
+            ),
+          ),
+
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 60),
+
+                  // Logo / Header Icon
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: kAccentPurple,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: kAccentPurple.withOpacity(0.3),
+                          blurRadius: 15,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.auto_stories_rounded,
+                      color: Colors.white,
+                      size: 32,
+                    ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  Text(
+                    _currentStep == 0 ? "Welcome back" : "Verify Email",
+                    style: GoogleFonts.outfit(
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      color: kTextDark,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    _currentStep == 0
+                        ? "Track your journey with Smart Diary"
+                        : "Enter the code sent to your email",
+                    style: GoogleFonts.outfit(
+                      fontSize: 16,
+                      color: kTextDark.withOpacity(0.6),
+                    ),
+                  ),
+
+                  const SizedBox(height: 48),
+
+                  // Input Fields
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    child: _currentStep == 0
+                        ? _buildInputField(
+                            key: const ValueKey("email_field"),
+                            controller: _emailController,
+                            label: "Email Address",
+                            hint: "name@example.com",
+                            icon: Icons.email_outlined,
+                            keyboardType: TextInputType.emailAddress,
+                          )
+                        : _buildInputField(
+                            key: const ValueKey("otp_field"),
+                            controller: _otpController,
+                            label: "One-Time Password",
+                            hint: "Enter OTP code",
+                            icon: Icons.lock_outline,
+                            keyboardType: TextInputType.number,
+                          ),
+                  ),
+
+                  const SizedBox(height: 32),
+
+                  // Action Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _isLoading ? null : _handleNext,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kAccentPurple,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              _currentStep == 0 ? "Send Code" : "Login",
+                              style: GoogleFonts.outfit(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
+
+                  if (_currentStep == 1) ...[
+                    const SizedBox(height: 16),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => setState(() => _currentStep = 0),
+                        child: Text(
+                          "Change Email",
+                          style: GoogleFonts.outfit(
+                            color: kAccentPurple,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(
+                    height: 40,
+                  ), // Replaced Spacer with fixed SizedBox for scroll
+                  // Footer
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Don't have an account? ",
+                        style: GoogleFonts.outfit(
+                          color: kTextDark.withOpacity(0.6),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => JournalRegisterPage(
+                                onLanguageChanged: widget.onLanguageChanged,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          "Register",
+                          style: GoogleFonts.outfit(
+                            color: kAccentPurple,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 48),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildJournalInputField({
-    required String label,
-    required String hint,
-    TextEditingController? controller,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: kDarkBrownText,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            border: Border.all(color: kLineColor, width: 1.5),
-            borderRadius: BorderRadius.circular(25.0),
-          ),
-          child: TextField(
-            controller: controller,
-            style: GoogleFonts.openSans(color: kDarkBrownText, fontSize: 17),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: GoogleFonts.openSans(
-                color: kDarkBrownText.withOpacity(0.5),
-                fontSize: 17,
-              ),
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
-            cursorColor: kAccentTeal,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildJournalPasswordInputField({
+  Widget _buildInputField({
+    required Key key,
     required TextEditingController controller,
     required String label,
     required String hint,
-    required bool isVisible,
-    required VoidCallback onToggle,
+    required IconData icon,
+    TextInputType keyboardType = TextInputType.text,
   }) {
     return Column(
+      key: key,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 20,
+          style: GoogleFonts.outfit(
+            fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: kDarkBrownText,
+            color: kTextDark,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            border: Border.all(color: kLineColor, width: 1.5),
-            borderRadius: BorderRadius.circular(25.0),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.black.withOpacity(0.05)),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  obscureText: !isVisible,
-                  style: GoogleFonts.openSans(
-                    color: kDarkBrownText,
-                    fontSize: 17,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: GoogleFonts.openSans(
-                      color: kDarkBrownText.withOpacity(0.5),
-                      fontSize: 17,
-                    ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  cursorColor: kAccentTeal,
-                ),
+          child: TextField(
+            controller: controller,
+            keyboardType: keyboardType,
+            style: GoogleFonts.outfit(fontSize: 16, color: kTextDark),
+            decoration: InputDecoration(
+              prefixIcon: Icon(icon, color: kAccentPurple.withOpacity(0.5)),
+              hintText: hint,
+              hintStyle: GoogleFonts.outfit(color: kTextDark.withOpacity(0.3)),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 18,
+                horizontal: 20,
               ),
-              IconButton(
-                icon: Icon(
-                  isVisible ? Icons.visibility : Icons.visibility_off,
-                  color: kDarkBrownText.withOpacity(0.6),
-                  size: 22,
-                ),
-                onPressed: onToggle,
-              ),
-            ],
+            ),
           ),
         ),
       ],
     );
   }
-}
-
-class LinedPaperPainter extends CustomPainter {
-  final Color lineColor;
-  LinedPaperPainter({required this.lineColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 1.0;
-
-    const double lineHeight = 30;
-    for (double i = lineHeight; i < size.height; i += lineHeight) {
-      canvas.drawLine(Offset(0, i), Offset(size.width, i), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class WaxSealPainter extends CustomPainter {
-  final Color primaryColor;
-  final Color secondaryColor;
-
-  WaxSealPainter({required this.primaryColor, required this.secondaryColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centerX = size.width / 2;
-    final centerY = size.height / 2;
-    final radius = size.width / 2.5;
-
-    final paint = Paint()..color = primaryColor;
-    canvas.drawCircle(Offset(centerX, centerY), radius, paint);
-
-    final path = Path();
-    for (int i = 0; i < 360; i += 15) {
-      final angle = i * (pi / 180);
-      final randRadius = radius * (0.95 + (Random().nextDouble() * 0.1));
-      path.lineTo(
-        centerX + randRadius * cos(angle),
-        centerY + randRadius * sin(angle),
-      );
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-
-    final secondaryPaint = Paint()..color = secondaryColor.withOpacity(0.7);
-
-    canvas.drawCircle(
-      Offset(centerX - radius * 0.4, centerY - radius * 0.3),
-      radius * 0.3,
-      secondaryPaint,
-    );
-    canvas.drawCircle(
-      Offset(centerX + radius * 0.3, centerY + radius * 0.2),
-      radius * 0.25,
-      secondaryPaint,
-    );
-    canvas.drawCircle(
-      Offset(centerX, centerY + radius * 0.4),
-      radius * 0.2,
-      secondaryPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

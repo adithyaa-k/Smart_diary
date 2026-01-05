@@ -1,16 +1,14 @@
-// lib/newscreens.dart/editprofile.dart
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:dio/dio.dart';
 import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/API/RegisterApi.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
 
-const Color kPaperBackground = Color(0xFFFAF7ED);
-const Color kLineColor = Color(0xFFE0DCCF);
-const Color kDarkBrownText = Color(0xFF4A3B30);
-const Color kWaxSealPrimary = Color(0xFF33691E);
-const Color kWaxSealSecondary = Color(0xFF689F38);
+// Consistent colors
+const Color kAccentPurple = Color(0xFF6C5CE7);
+const Color kPaperBg = Color(0xFFF5F5F7);
+const Color kTextDark = Color(0xFF2D2D2D);
 
 class EditProfileScreen extends StatefulWidget {
   final String name;
@@ -60,187 +58,243 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final response = await dio.put(
         '$baseurl/api/profile/$loginid',
         data: {
-          "FullName": _nameController.text,
-          "Email": _emailController.text,
-          "Phone": _phoneController.text,
-          "Address": _addressController.text,
+          "FullName": _nameController.text.trim(),
+          "Email": _emailController.text.trim(),
+          "Phone": _phoneController.text.trim(),
+          "Address": _addressController.text.trim(),
         },
       );
 
       if (response.statusCode == 200) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.profileUpdated), backgroundColor: Colors.green),
+          SnackBar(
+            content: Text(loc.profileUpdated),
+            backgroundColor: Colors.green,
+          ),
         );
-        Navigator.pop(context, true);
+        if (mounted) Navigator.pop(context, true);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(loc.updateFailed), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(loc.updateFailed),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("${loc.error}: $e"), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text("${loc.error}: Server Error"),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
-      setState(() => isLoading = false);
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    final size = MediaQuery.of(context).size;
-    final isSmall = size.width < 360;
 
     return Scaffold(
-      backgroundColor: kPaperBackground,
+      backgroundColor: kPaperBg,
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
-        backgroundColor: kPaperBackground,
-        iconTheme: const IconThemeData(color: kDarkBrownText),
+        backgroundColor: Colors.transparent,
+        iconTheme: const IconThemeData(color: kTextDark),
         title: Text(
           loc.editProfile,
-          style: GoogleFonts.playfairDisplay(
-            color: kDarkBrownText,
-            fontSize: 24,
+          style: GoogleFonts.outfit(
+            color: kTextDark,
             fontWeight: FontWeight.bold,
           ),
         ),
-        actions: [
-          // LANGUAGE SWITCH
-          PopupMenuButton<Locale>(
-            icon: const Icon(Icons.language, color: kWaxSealPrimary),
-            tooltip: loc.changeLanguage,
-            onSelected: (locale) => widget.onLanguageChanged(locale),
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: Locale('en'), child: Text('English')),
-              const PopupMenuItem(value: Locale('ml'), child: Text('മലയാളം')),
-            ],
-          ),
-        ],
       ),
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(isSmall ? 16 : 20),
+        padding: const EdgeInsets.all(24.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionTitle(loc.personalDetails),
-            const SizedBox(height: 15),
-            _buildInputField(_nameController, loc.fullName, loc.enterName),
-            const SizedBox(height: 15),
-            _buildDropdownField(loc.gender, _selectedGender, [
-              loc.male,
-              loc.female,
-              loc.other,
-            ]),
-            const SizedBox(height: 25),
-            _buildSectionTitle(loc.contactInfo),
-            const SizedBox(height: 15),
-            _buildInputField(_emailController, loc.email, loc.enterEmail),
-            const SizedBox(height: 15),
-            _buildInputField(_phoneController, loc.phone, loc.enterPhone),
-            const SizedBox(height: 25),
-            _buildSectionTitle(loc.address),
-            const SizedBox(height: 15),
-            _buildInputField(_addressController, loc.address, loc.enterAddress, maxLines: 3),
-            const SizedBox(height: 40),
-            Center(
-              child: GestureDetector(
-                onTap: isLoading ? null : _saveProfile,
-                child: Container(
-                  width: 180,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: BoxDecoration(
-                    color: isLoading ? Colors.grey : kWaxSealPrimary,
-                    borderRadius: BorderRadius.circular(25),
-                    border: Border.all(color: kWaxSealSecondary, width: 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: kWaxSealSecondary.withOpacity(0.3),
-                        blurRadius: 6,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: isLoading
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text(
-                            loc.save,
-                            style: GoogleFonts.openSans(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                  ),
-                ),
+            Text(
+              "Update Information",
+              style: GoogleFonts.outfit(
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                color: kTextDark,
               ),
             ),
+            Text(
+              "Keep your personal details up to date.",
+              style: GoogleFonts.outfit(
+                fontSize: 16,
+                color: kTextDark.withOpacity(0.5),
+              ),
+            ),
+
+            const SizedBox(height: 32),
+
+            _buildLabel(loc.fullName),
+            _buildInputField(
+              controller: _nameController,
+              hint: loc.enterName,
+              icon: Icons.person_outline,
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildLabel(loc.email),
+            _buildInputField(
+              controller: _emailController,
+              hint: loc.enterEmail,
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildLabel(loc.phone),
+            _buildInputField(
+              controller: _phoneController,
+              hint: loc.enterPhone,
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildLabel(loc.gender),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.black.withOpacity(0.04)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _selectedGender,
+                    style: GoogleFonts.outfit(
+                      color: kTextDark,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const Icon(
+                    Icons.lock_outline_rounded,
+                    color: Colors.grey,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              "* Contact support to change gender",
+              style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey),
+            ),
+
+            const SizedBox(height: 20),
+
+            _buildLabel(loc.address),
+            _buildInputField(
+              controller: _addressController,
+              hint: loc.enterAddress,
+              icon: Icons.location_on_outlined,
+              maxLines: 3,
+            ),
+
+            const SizedBox(height: 48),
+
+            SizedBox(
+              width: double.infinity,
+              height: 56,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : _saveProfile,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kAccentPurple,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        loc.save,
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 24),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: GoogleFonts.playfairDisplay(
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-        color: kDarkBrownText,
-      ),
-    );
-  }
-
-  Widget _buildInputField(
-    TextEditingController controller,
-    String label,
-    String hint, {
-    int maxLines = 1,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: kLineColor, width: 1.3),
-        color: Colors.white.withOpacity(0.3),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        style: GoogleFonts.openSans(color: kDarkBrownText, fontSize: 16.5),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: GoogleFonts.openSans(color: kDarkBrownText.withOpacity(0.8)),
-          hintText: hint,
-          hintStyle: GoogleFonts.openSans(color: kDarkBrownText.withOpacity(0.5)),
-          border: InputBorder.none,
+  Widget _buildLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10.0),
+      child: Text(
+        label,
+        style: GoogleFonts.outfit(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: kTextDark,
         ),
       ),
     );
   }
 
-  Widget _buildDropdownField(String label, String value, List<String> items) {
+  Widget _buildInputField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: kLineColor, width: 1.3),
-        color: Colors.white.withOpacity(0.3),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            value.isNotEmpty ? value : "-",
-            style: GoogleFonts.openSans(color: kDarkBrownText, fontSize: 16),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.black.withOpacity(0.04)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
-          const Icon(Icons.lock_outline, color: kDarkBrownText, size: 18),
         ],
+      ),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        style: GoogleFonts.outfit(fontSize: 16, color: kTextDark),
+        decoration: InputDecoration(
+          prefixIcon: Icon(icon, color: kAccentPurple.withOpacity(0.4)),
+          hintText: hint,
+          hintStyle: GoogleFonts.outfit(color: kTextDark.withOpacity(0.3)),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 18,
+            horizontal: 20,
+          ),
+        ),
       ),
     );
   }

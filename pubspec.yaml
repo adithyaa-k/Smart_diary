@@ -33,6 +33,7 @@ dependencies:
 
   # Audio Recording & Timezone
   record: ^6.1.2
+  speech_to_text: ^7.0.0
   timezone: ^0.10.1
 
 dev_dependencies:

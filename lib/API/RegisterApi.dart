@@ -19,7 +19,7 @@ Future<void> register({
 }) async {
   try {
     final data = FormData.fromMap({
-      "Username": username,
+      "Username": email,
       "FullName": name,
       "Email": email,
       "Password": password,
@@ -45,13 +45,16 @@ Future<void> register({
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => JournalLoginPage(onLanguageChanged: onLanguageChanged),
+          builder: (context) =>
+              JournalLoginPage(onLanguageChanged: onLanguageChanged),
         ),
       );
 
       if (respData is Map<String, dynamic>) {
         message = respData['message'] ?? "Registered successfully";
-      } else if (respData is List && respData.isNotEmpty && respData[0] is Map) {
+      } else if (respData is List &&
+          respData.isNotEmpty &&
+          respData[0] is Map) {
         message = respData[0]['message'] ?? "Registered successfully";
       } else if (respData is String) {
         message = respData;
@@ -65,7 +68,9 @@ Future<void> register({
       final respData = response.data;
       if (respData is Map<String, dynamic>) {
         message = respData['message'] ?? "Registration failed";
-      } else if (respData is List && respData.isNotEmpty && respData[0] is Map) {
+      } else if (respData is List &&
+          respData.isNotEmpty &&
+          respData[0] is Map) {
         message = respData[0]['message'] ?? "Registration failed";
       } else if (respData is String) {
         message = respData;
@@ -86,12 +91,15 @@ Future<void> register({
       msg = data;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
   } catch (e) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Unexpected error: $e"), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text("Unexpected error: $e"),
+        backgroundColor: Colors.red,
+      ),
     );
   }
 }
