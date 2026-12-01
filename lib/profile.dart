@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:smartdiary/API/profileapi.dart';
 import 'package:smartdiary/editprofile.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
+import 'package:smartdiary/API/LoginApi.dart';
 
 // Consistent colors
 const Color kAccentPurple = Color(0xFF6C5CE7);
@@ -188,6 +189,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: GoogleFonts.outfit(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Logout Button
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          logoutUser(context, widget.onLanguageChanged),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: Colors.red.withOpacity(0.5)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(
+                        "Logout",
+                        style: GoogleFonts.outfit(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.red,
                         ),
                       ),
                     ),

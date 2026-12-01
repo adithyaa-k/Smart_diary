@@ -83,23 +83,6 @@ class _CashDealingsScreenState extends State<CashDealingsScreen> {
         });
       }
 
-      // Activity with emoji
-      for (var item in activityList) {
-        String moodEmoji = switch (item["mood"]) {
-          "joy" => "smiling face",
-          "sad" => "crying face",
-          "excited" => "star-struck",
-          "neutral" => "neutral face",
-          "angry" => "angry face",
-          _ => "slightly smiling face",
-        };
-        mergedList.add({
-          "date": item["day"],
-          "description": "${loc.moodEmoji(moodEmoji)} ${item["description"]}",
-          "type": "activity",
-        });
-      }
-
       setState(() {
         historyList = mergedList;
       });

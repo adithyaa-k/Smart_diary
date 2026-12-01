@@ -15,7 +15,7 @@ Future<void> register({
   required String gender,
   required String name,
   required BuildContext context,
-  required Function(Locale) onLanguageChanged, // ADD THIS
+  required Function(Locale) onLanguageChanged, 
 }) async {
   try {
     final data = FormData.fromMap({

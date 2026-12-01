@@ -1,10 +1,10 @@
 // lib/API/ipscreen.dart
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
-import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/API/RegisterApi.dart';
 import 'package:smartdiary/Login.dart';
 import 'package:smartdiary/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class IPConfigScreen extends StatefulWidget {
   final Function(Locale) onLanguageChanged;
@@ -40,16 +40,26 @@ class _IPConfigScreenState extends State<IPConfigScreen> {
 
       baseurl = newUrl;
 
+      // Persistence: Save baseurl to SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('baseurl', newUrl);
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(loc.ipSaved), backgroundColor: Colors.green),
       );
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => JournalLoginPage(onLanguageChanged:  widget.onLanguageChanged)),
+        MaterialPageRoute(
+          builder: (_) =>
+              JournalLoginPage(onLanguageChanged: widget.onLanguageChanged),
+        ),
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(loc.cannotConnect(newUrl)), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text(loc.cannotConnect(newUrl)),
+          backgroundColor: Colors.red,
+        ),
       );
     } finally {
       setState(() => _isLoading = false);
@@ -88,7 +98,13 @@ class _IPConfigScreenState extends State<IPConfigScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(loc.enterIPAddress, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(
+                        loc.enterIPAddress,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _ipController,
@@ -96,7 +112,8 @@ class _IPConfigScreenState extends State<IPConfigScreen> {
                           labelText: loc.ipExample,
                           border: const OutlineInputBorder(),
                         ),
-                        validator: (value) => value?.trim().isEmpty == true ? loc.enterIP : null,
+                        validator: (value) =>
+                            value?.trim().isEmpty == true ? loc.enterIP : null,
                       ),
                       const SizedBox(height: 16),
                       ElevatedButton(
@@ -106,15 +123,23 @@ class _IPConfigScreenState extends State<IPConfigScreen> {
                           minimumSize: const Size(double.infinity, 50),
                         ),
                         child: _isLoading
-                            ? const CircularProgressIndicator(color: Colors.white)
-                            : Text(loc.saveAndTest, style: const TextStyle(color: Colors.white)),
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                            : Text(
+                                loc.saveAndTest,
+                                style: const TextStyle(color: Colors.white),
+                              ),
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              Text('${loc.current}: $baseurl', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              Text(
+                '${loc.current}: $baseurl',
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
             ],
           ),
         ),

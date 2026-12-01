@@ -622,7 +622,15 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
 class QuickReminderDialog extends StatefulWidget {
   final String initialText;
-  const QuickReminderDialog({super.key, required this.initialText});
+  final DateTime? initialDate;
+  final TimeOfDay? initialTime;
+
+  const QuickReminderDialog({
+    super.key,
+    required this.initialText,
+    this.initialDate,
+    this.initialTime,
+  });
 
   @override
   State<QuickReminderDialog> createState() => _QuickReminderDialogState();
@@ -638,6 +646,12 @@ class _QuickReminderDialogState extends State<QuickReminderDialog> {
   void initState() {
     super.initState();
     _textCtrl = TextEditingController(text: widget.initialText);
+    if (widget.initialDate != null) {
+      _selectedDate = widget.initialDate!;
+    }
+    if (widget.initialTime != null) {
+      _selectedTime = widget.initialTime!;
+    }
   }
 
   @override
@@ -701,10 +715,59 @@ class _QuickReminderDialogState extends State<QuickReminderDialog> {
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Text(
+              "Set a date and time if you'd like to be reminded about this later.",
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _textCtrl,
-              decoration: const InputDecoration(labelText: "Reminder Title"),
+              decoration: const InputDecoration(
+                labelText: "Reminder Title",
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Quick picks
+            Wrap(
+              spacing: 8,
+              children: [
+                ActionChip(
+                  label: const Text("In 1 hour"),
+                  onPressed: () {
+                    final now = DateTime.now();
+                    final future = now.add(const Duration(hours: 1));
+                    setState(() {
+                      _selectedDate = future;
+                      _selectedTime = TimeOfDay.fromDateTime(future);
+                    });
+                  },
+                ),
+                ActionChip(
+                  label: const Text("In 3 hours"),
+                  onPressed: () {
+                    final now = DateTime.now();
+                    final future = now.add(const Duration(hours: 3));
+                    setState(() {
+                      _selectedDate = future;
+                      _selectedTime = TimeOfDay.fromDateTime(future);
+                    });
+                  },
+                ),
+                ActionChip(
+                  label: const Text("Tomorrow"),
+                  onPressed: () {
+                    final tomorrow = DateTime.now().add(
+                      const Duration(days: 1),
+                    );
+                    setState(() {
+                      _selectedDate = tomorrow;
+                    });
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             ListTile(
@@ -741,7 +804,7 @@ class _QuickReminderDialogState extends State<QuickReminderDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text("CANCEL"),
+          child: const Text("NO REMINDER"),
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _saveReminder,

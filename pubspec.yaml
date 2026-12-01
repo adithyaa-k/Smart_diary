@@ -17,6 +17,7 @@ dependencies:
 
   # Networking
   dio: ^5.9.0
+  shared_preferences: ^2.3.5
 
   # Localization & Intl
   intl: ^0.20.2

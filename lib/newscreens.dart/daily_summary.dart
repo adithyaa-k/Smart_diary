@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:smartdiary/API/LoginApi.dart';
 import 'package:smartdiary/API/RegisterApi.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:smartdiary/newscreens.dart/chatbot.dart';
 
 class DailySummaryScreen extends StatefulWidget {
   final DateTime date;
@@ -17,6 +18,7 @@ class DailySummaryScreen extends StatefulWidget {
 class _DailySummaryScreenState extends State<DailySummaryScreen> {
   bool _isLoading = true;
   String? _summary;
+  String? _rawContext;
   String? _error;
 
   @override
@@ -37,20 +39,72 @@ class _DailySummaryScreenState extends State<DailySummaryScreen> {
 
       final response = await dio.get(
         '$baseurl/api/daily_summary/$loginid',
-        data: {'date': dateStr},
+        queryParameters: {'day': dateStr},
       );
-      print(response.data);
+
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = response.data;
-        if (data is Map<String, dynamic> && data.containsKey('summary')) {
-          setState(() => _summary = data['summary']);
-        } else if (data is String) {
-          setState(() => _summary = data);
-        } else {
-          setState(
-            () => _summary = "Summary available but format unknown: $data",
-          );
+        String? backendSummary = data['summary'];
+        String? rawContext = data['raw_context'];
+
+        setState(() {
+          _rawContext = rawContext;
+        });
+
+        String? aiGeneratedSummary;
+
+        // 🤖 If we have an OpenRouter key, get a HIGHER QUALITY short summary
+        if (openRouterKey.isNotEmpty &&
+            rawContext != null &&
+            rawContext.isNotEmpty) {
+          try {
+            final aiResponse = await dio
+                .post(
+                  'https://openrouter.ai/api/v1/chat/completions',
+                  options: Options(
+                    headers: {
+                      "Authorization": "Bearer $openRouterKey",
+                      "Content-Type": "application/json",
+                    },
+                  ),
+                  data: {
+                    "model": "google/gemini-2.0-flash-exp:free",
+                    "messages": [
+                      {
+                        "role": "system",
+                        "content":
+                            "You are a professional daily journals assistant. Your goal is to write a cohesive, narrative summary of the user's day based on their entries. Mention highlights like financial gains (salary) or major events. Do NOT list the items. Write exactly one friendly paragraph (3-5 sentences) that captures the essence of their day.",
+                      },
+                      {
+                        "role": "user",
+                        "content":
+                            "Summarize these entries into a story:\n$rawContext",
+                      },
+                    ],
+                  },
+                )
+                .timeout(const Duration(seconds: 20));
+
+            if (aiResponse.statusCode == 200) {
+              aiGeneratedSummary =
+                  aiResponse.data['choices'][0]['message']['content'];
+            }
+          } catch (aiError) {
+            debugPrint("OpenRouter Summary failed: $aiError");
+            // Fallback to backend summary on AI error
+          }
         }
+
+        // Determine the final summary
+        String finalSummary =
+            aiGeneratedSummary ?? backendSummary ?? "No summary available.";
+        if (openRouterKey.isEmpty &&
+            rawContext != null &&
+            rawContext.isNotEmpty) {
+          finalSummary =
+              "✨ Pro Tip: Set your API Key in settings for a smarter AI paragraph!\n\n$finalSummary";
+        }
+        setState(() => _summary = finalSummary);
       } else {
         setState(
           () =>
@@ -136,13 +190,39 @@ class _DailySummaryScreenState extends State<DailySummaryScreen> {
                         ),
                       )
                     : SingleChildScrollView(
-                        child: Text(
-                          _summary ?? "No summary available for this day.",
-                          style: GoogleFonts.openSans(
-                            fontSize: 16,
-                            height: 1.6,
-                            color: Colors.black87,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _summary ?? "No summary available for this day.",
+                              style: GoogleFonts.openSans(
+                                fontSize: 16,
+                                height: 1.6,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            const Divider(),
+                            const SizedBox(height: 16),
+                            Text(
+                              "Raw Entries",
+                              style: GoogleFonts.openSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black54,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _rawContext ?? "No raw entries to display.",
+                              style: GoogleFonts.openSans(
+                                fontSize: 13,
+                                height: 1.5,
+                                color: Colors.blueGrey.shade700,
+                              ),
+                            ),
+                            // We can store and show raw_context here if we want
+                          ],
                         ),
                       ),
               ),

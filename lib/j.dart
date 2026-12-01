@@ -9,6 +9,7 @@ import 'package:smartdiary/API/profileapi.dart';
 import 'package:smartdiary/newscreens.dart/calender.dart';
 import 'package:smartdiary/newscreens.dart/cashdealinfs.dart';
 import 'package:smartdiary/newscreens.dart/reminder.dart';
+import 'package:smartdiary/newscreens.dart/chatbot.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -152,10 +153,16 @@ class HomePreviewScreen extends StatefulWidget {
 }
 
 class _HomePreviewScreenState extends State<HomePreviewScreen> {
+  int _refreshTrigger = 0;
+
   @override
   void initState() {
     fetchProfileGlobally();
     super.initState();
+  }
+
+  void _refreshData() {
+    if (mounted) setState(() => _refreshTrigger++);
   }
 
   @override
@@ -183,93 +190,109 @@ class _HomePreviewScreenState extends State<HomePreviewScreen> {
             ],
           ),
           Center(
-            child: SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 18,
-                  ),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: kCardBackground,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.06),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 20,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _WelcomeCard(),
-                              const SizedBox(height: 14),
-                              _AiDigestCard(),
-                              const SizedBox(height: 18),
-                              const _RecentRemindersFetcher(),
-                              const SizedBox(height: 18),
-                              Text(
-                                loc.smartTools,
-                                style: GoogleFonts.openSans(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: kTextDark,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: const [
-                                  Expanded(child: _ToolTilePurple()),
-                                  SizedBox(width: 12),
-                                  Expanded(child: _ToolTileGreen()),
-                                ],
-                              ),
-                              const SizedBox(height: 18),
-                              Text(
-                                loc.weeklyTracker,
-                                style: GoogleFonts.openSans(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: kTextDark,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              const _GraphDataFetcher(),
-                              const SizedBox(height: 16),
-                              Center(
-                                child: ElevatedButton(
-                                  onPressed: () => _showNewEntryDialog(context),
-                                  child: Text(
-                                    loc.newEntry,
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Color(0xFFFF4081),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(25.0),
-                                    ),
-                                    minimumSize: Size(200, 50),
-                                  ),
-                                ),
+            child: RefreshIndicator(
+              onRefresh: () async {
+                await fetchProfileGlobally();
+                _refreshData();
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 18,
+                    ),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 10),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: kCardBackground,
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.06),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 20,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _WelcomeCard(),
+                                const SizedBox(height: 14),
+                                _AiDigestCard(),
+                                const SizedBox(height: 18),
+                                _RecentRemindersFetcher(),
+                                const SizedBox(height: 18),
+                                Text(
+                                  loc.smartTools,
+                                  style: GoogleFonts.openSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: kTextDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _ToolTilePurple(
+                                        onRefresh: _refreshData,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Expanded(child: _ToolTileGreen()),
+                                  ],
+                                ),
+                                const SizedBox(height: 18),
+                                Text(
+                                  loc.weeklyTracker,
+                                  style: GoogleFonts.openSans(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: kTextDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                _GraphDataFetcher(
+                                  refreshTrigger: _refreshTrigger,
+                                ),
+                                const SizedBox(height: 16),
+                                Center(
+                                  child: ElevatedButton(
+                                    onPressed: () =>
+                                        _showNewEntryDialog(context),
+                                    child: Text(
+                                      loc.newEntry,
+                                      style: TextStyle(color: Colors.white),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Color(0xFFFF4081),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          25.0,
+                                        ),
+                                      ),
+                                      minimumSize: Size(200, 50),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 220),
-                    ],
+                        const SizedBox(height: 220),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -415,37 +438,50 @@ class _AiDigestCard extends StatelessWidget {
 }
 
 class _ToolTilePurple extends StatelessWidget {
-  const _ToolTilePurple();
+  final VoidCallback? onRefresh;
+  const _ToolTilePurple({this.onRefresh});
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    return Container(
-      height: 140,
-      decoration: BoxDecoration(
-        color: kAccentPurple,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.search, color: Colors.white),
-          const SizedBox(height: 8),
-          Text(
-            loc.semanticSearch,
-            style: GoogleFonts.openSans(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ChatBotScreen()),
+        ).then((_) {
+          // 🔄 Refresh home dashboard when returning from Chatbot
+          if (onRefresh != null) onRefresh!();
+        });
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 140,
+        decoration: BoxDecoration(
+          color: kAccentPurple,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.search, color: Colors.white),
+            const SizedBox(height: 8),
+            Text(
+              loc.semanticSearch,
+              style: GoogleFonts.openSans(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            loc.searchDesc,
-            style: GoogleFonts.openSans(color: Colors.white70, fontSize: 11),
-            maxLines: 2,
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(
+              loc.searchDesc,
+              style: GoogleFonts.openSans(color: Colors.white70, fontSize: 11),
+              maxLines: 2,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -506,12 +542,13 @@ void _showNewEntryDialog(BuildContext context) {
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const NewEntryDialog(),
+    builder: (_) => NewEntryDialog(rootContext: context),
   );
 }
 
 class NewEntryDialog extends StatefulWidget {
-  const NewEntryDialog({super.key});
+  final BuildContext rootContext;
+  const NewEntryDialog({super.key, required this.rootContext});
   @override
   State<NewEntryDialog> createState() => _NewEntryDialogState();
 }
@@ -554,7 +591,17 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
   Future<void> _initSpeech() async {
     _speechEnabled = await _speech.initialize(
       onStatus: (status) => print('Speech status: $status'),
-      onError: (error) => print('Speech error: $error'),
+      onError: (error) {
+        print('Speech error: $error');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Speech Error: ${error.errorMsg}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      },
     );
     setState(() {});
   }
@@ -570,52 +617,47 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
     final loc = AppLocalizations.of(context)!;
     if (_isRecording) {
       // STOP RECORDING
-      final path = await _record.stop();
+      // final path = await _record.stop(); // DISABLE AUDIO RECORDING
       // STOP LISTENING
       await _speech.stop();
 
-      if (path != null) {
-        setState(() {
-          _isRecording = false;
-          _audioPath = path;
-        });
-      }
+      // if (path != null) {
+      setState(() {
+        _isRecording = false;
+        // _audioPath = path;
+      });
+      // }
     } else {
       // START RECORDING
-      if (await _record.hasPermission()) {
-        final dir = await getTemporaryDirectory();
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final extension = Platform.isAndroid ? 'mp3' : 'm4a';
-        final path = '${dir.path}/voice_$timestamp.$extension';
+      // if (await _record.hasPermission()) { // Skip permission check for record, trust speech
+      // final dir = await getTemporaryDirectory();
+      // final timestamp = DateTime.now().millisecondsSinceEpoch;
+      // final extension = Platform.isAndroid ? 'mp3' : 'm4a';
+      // final path = '${dir.path}/voice_$timestamp.$extension';
 
-        await _record.start(
-          const RecordConfig(
-            encoder: AudioEncoder.wav,
-            bitRate: 256000,
-            sampleRate: 48000,
-            numChannels: 1,
-          ),
-          path: path,
+      // await _record.start( ... ); // DISABLE AUDIO RECORDING
+
+      // START LISTENING
+      if (_speechEnabled) {
+        _speech.listen(
+          localeId: _listeningLocale,
+          listenFor: const Duration(minutes: 1),
+          pauseFor: const Duration(seconds: 10),
+          cancelOnError: false,
+          onResult: (result) {
+            setState(() {
+              _entryCtrl.text = result.recognizedWords;
+            });
+          },
         );
-
-        // START LISTENING
-        if (_speechEnabled) {
-          _speech.listen(
-            localeId: _listeningLocale,
-            onResult: (result) {
-              setState(() {
-                _entryCtrl.text = result.recognizedWords;
-              });
-            },
-          );
-        }
-
-        setState(() => _isRecording = true);
-      } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(loc.voiceNote)));
       }
+
+      setState(() => _isRecording = true);
+      // } else {
+      //   ScaffoldMessenger.of(
+      //     context,
+      //   ).showSnackBar(SnackBar(content: Text(loc.voiceNote)));
+      // }
     }
   }
 
@@ -727,27 +769,42 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                     color: const Color(0xFF2D2D2D),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF5F5F7),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        _dateFormat.format(_selectedDate),
-                        style: GoogleFonts.openSans(
-                          fontSize: 15,
-                          color: const Color(0xFF2D2D2D),
+                InkWell(
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final d = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDate.isAfter(now)
+                          ? now
+                          : _selectedDate,
+                      firstDate: DateTime(now.year, now.month, now.day),
+                      lastDate: DateTime(now.year, now.month, now.day),
+                    );
+                    if (d != null) setState(() => _selectedDate = d);
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F5F7),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _dateFormat.format(_selectedDate),
+                          style: GoogleFonts.openSans(
+                            fontSize: 15,
+                            color: const Color(0xFF2D2D2D),
+                          ),
                         ),
-                      ),
-                      const Icon(Icons.today, color: Colors.grey),
-                    ],
+                        const Icon(Icons.today, color: Colors.grey),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -838,6 +895,10 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                 TextFormField(
                   controller: _entryCtrl,
                   maxLines: 4,
+                  style: GoogleFonts.openSans(
+                    color: const Color(0xFF2D2D2D),
+                    fontSize: 16,
+                  ),
                   decoration: InputDecoration(
                     hintText: loc.startTyping,
                     hintStyle: GoogleFonts.openSans(color: Colors.grey),
@@ -877,8 +938,10 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
                   onTap: _hasContent
                       ? () async {
                           final text = _entryCtrl.text.trim();
+                          // First, close the New Entry Dialog
                           Navigator.pop(context);
-                          _showReminderPrompt(context, text);
+                          // Then, show the Reminder Dialog using the stable rootContext
+                          _showQuickReminderDialog(widget.rootContext, text);
                         }
                       : null,
                 ),
@@ -1027,33 +1090,74 @@ class _NewEntryDialogState extends State<NewEntryDialog> {
     );
   }
 
-  void _showReminderPrompt(BuildContext context, String entryText) {
-    showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text("Set Reminder?"),
-        content: const Text("Would you like to set a reminder for this entry?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text("NO"),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(c);
-              _showQuickReminderDialog(context, entryText);
-            },
-            child: const Text("YES"),
-          ),
-        ],
-      ),
-    );
+  Map<String, dynamic> _extractDateTime(String text) {
+    DateTime? date;
+    TimeOfDay? time;
+    final lower = text.toLowerCase();
+    final now = DateTime.now();
+
+    // 1. Detect Date
+    if (lower.contains('tomorrow')) {
+      date = now.add(const Duration(days: 1));
+    } else if (lower.contains('tonight')) {
+      date = now;
+      time = const TimeOfDay(hour: 20, minute: 0); // Default to 8 PM
+    } else if (lower.contains('today')) {
+      date = now;
+    }
+
+    // 2. Detect "in X hours"
+    final inHoursRegex = RegExp(r'in\s+(\d+)\s+hours?');
+    final inHoursMatch = inHoursRegex.firstMatch(lower);
+    if (inHoursMatch != null) {
+      final h = int.tryParse(inHoursMatch.group(1)!) ?? 0;
+      final future = now.add(Duration(hours: h));
+      date = future;
+      time = TimeOfDay.fromDateTime(future);
+    }
+
+    // 3. Detect "at HH:mm" or "at HH am/pm"
+    // Examples: "at 5pm", "at 5:30 pm", "at 14:00"
+    if (time == null) {
+      final timeRegex = RegExp(r'at\s+(\d{1,2})(:(\d{2}))?\s*(am|pm)?');
+      final match = timeRegex.firstMatch(lower);
+      if (match != null) {
+        int hour = int.tryParse(match.group(1)!) ?? 0;
+        int minute = int.tryParse(match.group(3) ?? '0') ?? 0;
+        String? ampm = match.group(4);
+
+        if (ampm != null) {
+          if (ampm == 'pm' && hour < 12) hour += 12;
+          if (ampm == 'am' && hour == 12) hour = 0;
+        }
+
+        if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60) {
+          time = TimeOfDay(hour: hour, minute: minute);
+          // If extracted time is earlier than now and no date specified, assume tomorrow
+          if (date == null) {
+            final dt = DateTime(now.year, now.month, now.day, hour, minute);
+            if (dt.isBefore(now)) {
+              date = now.add(const Duration(days: 1));
+            } else {
+              date = now;
+            }
+          }
+        }
+      }
+    }
+
+    return {'date': date, 'time': time};
   }
 
   void _showQuickReminderDialog(BuildContext context, String initialText) {
+    final extraction = _extractDateTime(initialText);
     showDialog(
       context: context,
-      builder: (c) => QuickReminderDialog(initialText: initialText),
+      builder: (c) => QuickReminderDialog(
+        initialText: initialText,
+        initialDate: extraction['date'],
+        initialTime: extraction['time'],
+      ),
     );
   }
 }
@@ -1077,8 +1181,16 @@ class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
   }
 
   Future<void> _fetch() async {
+    print("Fetching reminders for loginid: $loginid");
+    if (loginid == null) {
+      print("Error: loginid is null");
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+
     try {
       final response = await _dio.get('$baseurl/api/reminders/$loginid');
+      print("Reminders API Response: ${response.data}");
       if (response.statusCode == 200) {
         final list = (response.data as List).cast<Map<String, dynamic>>();
         final now = DateTime.now();
@@ -1086,28 +1198,49 @@ class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
 
         for (var item in list) {
           try {
-            final dStr = item['Date'];
-            final tStr = item['Time'];
+            final dStr = item['Date']?.toString();
+            final tStr = item['Time']?.toString();
+
             if (dStr != null && tStr != null) {
-              // Parse Date
-              DateTime date = DateFormat('yyyy-MM-dd').parse(dStr);
-              // Parse Time
-              TimeOfDay time;
+              // Parse Date - Try multiple formats if needed
+              DateTime? date;
               try {
-                time = TimeOfDay.fromDateTime(
-                  DateFormat('HH:mm:ss').parse(tStr),
-                );
+                date = DateFormat('yyyy-MM-dd').parse(dStr);
               } catch (_) {
                 try {
-                  time = TimeOfDay.fromDateTime(DateFormat.jm().parse(tStr));
+                  date = DateFormat('dd/MM/yyyy').parse(dStr);
                 } catch (__) {
-                  final p = tStr.split(':');
-                  time = TimeOfDay(
-                    hour: int.parse(p[0]),
-                    minute: int.parse(p[1].split(' ')[0]),
-                  );
+                  print("Failed to parse date: $dStr");
                 }
               }
+
+              if (date == null) continue;
+
+              // Parse Time - Robust parsing
+              TimeOfDay? time;
+              try {
+                // Try HH:mm:ss
+                final parsedTime = DateFormat('HH:mm:ss').parse(tStr);
+                time = TimeOfDay.fromDateTime(parsedTime);
+              } catch (_) {
+                try {
+                  // Try h:mm a
+                  final parsedTime = DateFormat.jm().parseLoose(tStr);
+                  time = TimeOfDay.fromDateTime(parsedTime);
+                } catch (__) {
+                  try {
+                    // Manual split fallback
+                    final p = tStr.split(':');
+                    final hour = int.parse(p[0]);
+                    final minute = int.parse(p[1].split(' ')[0]);
+                    time = TimeOfDay(hour: hour, minute: minute);
+                  } catch (___) {
+                    print("Failed to parse time: $tStr");
+                  }
+                }
+              }
+
+              if (time == null) continue;
 
               final dt = DateTime(
                 date.year,
@@ -1116,13 +1249,15 @@ class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
                 time.hour,
                 time.minute,
               );
-              if (dt.isAfter(now)) {
+
+              // Include today's reminders that haven't passed yet (with a small buffer)
+              if (dt.isAfter(now.subtract(const Duration(minutes: 1)))) {
                 item['_dt'] = dt;
                 parsed.add(item);
               }
             }
           } catch (e) {
-            // skip bad data
+            print("Error parsing reminder item: $e");
           }
         }
 
@@ -1139,6 +1274,7 @@ class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
         }
       }
     } catch (e) {
+      print("Fetch reminders error: $e");
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -1275,7 +1411,9 @@ class _RecentRemindersFetcherState extends State<_RecentRemindersFetcher> {
 }
 
 class _GraphDataFetcher extends StatefulWidget {
-  const _GraphDataFetcher({Key? key}) : super(key: key);
+  final int refreshTrigger;
+  const _GraphDataFetcher({Key? key, this.refreshTrigger = 0})
+    : super(key: key);
   @override
   State<_GraphDataFetcher> createState() => _GraphDataFetcherState();
 }
@@ -1289,6 +1427,14 @@ class _GraphDataFetcherState extends State<_GraphDataFetcher> {
   void initState() {
     super.initState();
     _fetchGraphData();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GraphDataFetcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      _fetchGraphData();
+    }
   }
 
   Future<void> _fetchGraphData() async {
